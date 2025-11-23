@@ -1,0 +1,69 @@
+name: Docs
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'extras/images/**'
+
+jobs:
+  build:
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - { name: "Ubuntu", os: ubuntu-latest }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Upgrade PIP
+        run: python3 -m pip install --upgrade pip setuptools wheel
+
+      - name: Display Python Version
+        run: python3 --version
+
+      - name: Display PIP Version
+        run: python3 -m pip --version
+
+      - name: Nativium - Install Python Dependencies
+        run: python3 -m pip install -r requirements.txt
+
+      - name: Nativium - Generate
+        run: python3 nativium.py doc generate
+
+      - name: Pack
+        run: python3 -m tarfile -c docs.tar.gz docs
+        working-directory: build
+
+      - name: Github Action - Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-docs.tar.gz
+          path: build/docs.tar.gz
+
+      - name: Nativium - Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          NATIVIUM_AWS_KEY_ID: ${{ secrets.NATIVIUM_AWS_KEY_ID }}
+          NATIVIUM_AWS_SECRET_KEY: ${{ secrets.NATIVIUM_AWS_SECRET_KEY }}
+        run: python3 nativium.py doc publish --force
+
+      - name: Release - Setup
+        if: startsWith(github.ref, 'refs/tags/')
+        run: mv build/docs.tar.gz docs.tar.gz
+
+      - name: Release
+        id: upload-release-asset
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: docs.tar.gz
