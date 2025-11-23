@@ -1,0 +1,7 @@
+include(default)
+
+[settings]
+os=Macos
+os.version=10.15
+arch=x86_64
+compiler.cppstd=gnu17
